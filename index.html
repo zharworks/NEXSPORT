@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#101114" />
+  <meta name="description" content="NEXSPORT ESPN — papan skor sepak bola, jadwal, klasemen, profil klub, skuad pemain, analisis pertandingan, tracking taktik, dan prediksi." />
+  <title>NEXSPORT ESPN — Scoreboard, Klub, Skuad &amp; Analisis Taktik</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://site.api.espn.com" crossorigin />
+  <link rel="dns-prefetch" href="https://a.espncdn.com" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preload" href="./engine.py" as="fetch" crossorigin />
+  <link rel="preload" href="./overrides.json" as="fetch" crossorigin />
+</head>
+<body>
+  <noscript>
+    <div style="padding:20px;background:#7f1d1d;color:#fff;text-align:center;font-family:sans-serif">
+      JavaScript harus aktif agar NEXSPORT dapat berjalan.
+    </div>
+  </noscript>
+
+  <!-- Ticker skor langsung; aplikasi tetap menampilkan beranda saat Python Engine disiapkan. -->
+  <div class="ticker-bar">
+    <div class="ticker-label">
+      <span class="live-dot-sm"></span> SKOR
+    </div>
+    <div id="scoreTicker" class="score-ticker" aria-live="polite" aria-label="Skor pertandingan">
+      <div class="ticker-empty">Menunggu sinkronisasi 14 kompetisi...</div>
+    </div>
+  </div>
+
+  <!-- Header utama -->
+  <header class="top-header">
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <div class="brand-logo">NEX<span>SPORT</span></div>
+        <span class="brand-tag">ESPN Data · Pyodide Analytics</span>
+      </div>
+
+      <nav class="main-nav" aria-label="Navigasi utama">
+        <button class="nav-btn active" data-view="matches" type="button">Skor &amp; Live</button>
+        <button class="nav-btn" data-view="analysis" type="button">Analisis &amp; Tracking</button>
+        <button class="nav-btn" data-view="standings" type="button">Klasemen</button>
+        <button class="nav-btn" data-view="clubs" type="button">Klub &amp; Skuad</button>
+        <button class="nav-btn" data-view="predict" type="button">Prediksi</button>
+      </nav>
+
+      <div class="header-actions">
+        <input id="globalSearch" type="search" class="search-input" placeholder="Cari klub, laga, kota..." aria-label="Cari klub, pertandingan, atau kota" />
+        <div class="sync-pill" title="Status sinkronisasi" role="status" aria-live="polite">
+          <span id="syncDot" class="sync-dot"></span>
+          <span id="syncText">Menyiapkan engine...</span>
+        </div>
+        <button id="btnSync" class="btn btn-red" type="button">Sync</button>
+        <button id="btnExport" class="btn btn-ghost" type="button" title="Ekspor state JSON">JSON</button>
+        <button id="btnTheme" class="btn btn-ghost" type="button" title="Ganti tema gelap / terang">Tema</button>
+      </div>
+    </div>
+
+    <!-- Navigasi kompetisi -->
+    <div class="league-bar">
+      <div id="leagueStrip" class="league-strip" aria-label="Filter kompetisi"></div>
+    </div>
+  </header>
+
+  <!-- Konten utama langsung tampil; inisialisasi Python berjalan di latar belakang. -->
+  <main class="container">
+    <!-- View 1: Skor dan jadwal -->
+    <section id="view-matches" class="view active">
+      <div class="section-head">
+        <div>
+          <h1>Papan Skor &amp; Jadwal</h1>
+          <p class="muted">Kompetisi klub dari berbagai kawasan dunia. Pilih pertandingan untuk membuka tracking taktik, timeline VAR, statistik, dan analisis SVM.</p>
+        </div>
+        <div class="filter-group">
+          <div id="statusChips" class="chip-row">
+            <button class="chip active" data-status="ALL" type="button">Semua</button>
+            <button class="chip" data-status="in" type="button">Live</button>
+            <button class="chip" data-status="post" type="button">Selesai</button>
+            <button class="chip" data-status="pre" type="button">Jadwal</button>
+          </div>
+          <span id="matchCountBadge" class="count-badge">0 laga</span>
+        </div>
+      </div>
+      <div id="matchesContainer" class="matches-container" aria-live="polite">
+        <div class="empty-state">Beranda siap digunakan. Data pertandingan akan muncul setelah sinkronisasi selesai.</div>
+      </div>
+    </section>
+
+    <!-- View 2: Analisis dan tracking -->
+    <section id="view-analysis" class="view">
+      <div id="analysisHeader" class="analysis-header">
+        <div class="empty-state">Pilih pertandingan dari Papan Skor atau Score Ticker untuk membuka analisis mendalam.</div>
+      </div>
+      <div id="analysisSubTabs" class="sub-tabs hidden">
+        <button class="sub-tab active" data-sub="tracking" type="button">Tracking Taktik</button>
+        <button class="sub-tab" data-sub="timeline" type="button">Timeline &amp; VAR</button>
+        <button class="sub-tab" data-sub="stats" type="button">Statistik</button>
+        <button class="sub-tab" data-sub="lineup" type="button">Lineup</button>
+        <button class="sub-tab" data-sub="svm" type="button">Momentum &amp; SVM</button>
+      </div>
+      <div id="analysisBody" class="analysis-body"></div>
+    </section>
+
+    <!-- View 3: Klasemen -->
+    <section id="view-standings" class="view">
+      <div class="section-head">
+        <div>
+          <h1>Klasemen Kompetisi</h1>
+          <p class="muted">Data klasemen dari ESPN. Pilih klub untuk melihat profil, staf kepelatihan, informasi organisasi, stadion, dan skuad pemain.</p>
+        </div>
+      </div>
+      <div class="standings-toolbar">
+        <div id="standingsLeagues" class="chip-row"></div>
+        <div class="standings-refresh">
+          <span id="standingsUpdated" class="muted">Belum disinkronkan</span>
+          <button id="btnRefreshStandings" class="btn btn-red" type="button">↻ Perbarui Klasemen</button>
+        </div>
+      </div>
+      <div id="standingsContainer" class="card">
+        <div class="empty-state">Pilih liga untuk menampilkan klasemen.</div>
+      </div>
+    </section>
+
+    <!-- View 4: Profil klub dan skuad -->
+    <section id="view-clubs" class="view">
+      <div class="section-head">
+        <div>
+          <h1>Profil Klub &amp; Skuad Pemain</h1>
+          <p class="muted">Informasi pelatih, asisten pelatih, presiden, pemilik, sponsor, apparel, stadion, serta data pemain dan posisi lengkap.</p>
+        </div>
+        <div class="filter-group">
+          <select id="clubsLeagueFilter" class="select-input" aria-label="Filter liga klub">
+            <option value="ALL">Semua Liga</option>
+          </select>
+          <input id="clubsSearch" type="search" class="search-input" placeholder="Cari klub / pelatih / presiden / stadion..." aria-label="Cari informasi klub" />
+          <button id="btnLoadLeagueSquads" class="btn btn-red" type="button">Muat Semua Skuad Liga Ini</button>
+        </div>
+      </div>
+      <div id="clubsSummary" class="clubs-summary muted"></div>
+      <div id="clubsGrid" class="clubs-grid" aria-live="polite">
+        <div class="empty-state">Data klub akan terisi otomatis setelah sinkronisasi.</div>
+      </div>
+    </section>
+
+    <!-- View 5: Prediksi Poisson dan SVM -->
+    <section id="view-predict" class="view">
+      <div class="section-head">
+        <div>
+          <h1>Simulator Prediksi Poisson &amp; Linear SVM</h1>
+          <p class="muted">Perhitungan dilakukan di browser melalui Python Engine berdasarkan statistik kompetisi yang tersedia.</p>
+        </div>
+      </div>
+      <div class="card predict-controls">
+        <div class="predict-field">
+          <label for="predLeague">Liga Referensi</label>
+          <select id="predLeague" class="select-input">
+            <option value="ALL">Semua Liga</option>
+          </select>
+        </div>
+        <div class="predict-field">
+          <label for="predHome">Tuan Rumah (Home)</label>
+          <select id="predHome" class="select-input"></select>
+        </div>
+        <div class="predict-field">
+          <label for="predAway">Tim Tamu (Away)</label>
+          <select id="predAway" class="select-input"></select>
+        </div>
+        <div class="predict-action">
+          <button id="btnPredict" class="btn btn-red btn-full" type="button">Hitung Probabilitas</button>
+        </div>
+      </div>
+      <div id="predictResult" class="predict-result" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <!-- Modal profil klub dan skuad -->
+  <div id="clubModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="clubModalTitle">
+    <div id="clubModalBackdrop" class="modal-backdrop"></div>
+    <div class="modal-panel">
+      <button id="clubModalClose" class="modal-close" type="button" aria-label="Tutup">&times;</button>
+      <div id="clubModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Notifikasi aplikasi -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
