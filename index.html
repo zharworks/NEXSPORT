@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXSPORT 4.3.8 — Live Score, Data Tracking & Community</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://site.api.espn.com" crossorigin />
+  <link rel="dns-prefetch" href="https://a.espncdn.com" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preload" href="./engine.py" as="fetch" crossorigin />
+  <link rel="preload" href="./overrides.json" as="fetch" crossorigin />
+  <meta name="description" content="NEXSPORT — live football scores, standings, squads and tactical analysis." />
+</head>
+<body>
+  <noscript>
+    <div style="padding:20px;background:#7f1d1d;color:#fff;text-align:center;font-family:sans-serif">
+      JavaScript harus aktif agar NEXSPORT (Pyodide) dapat berjalan.
+    </div>
+  </noscript>
+
+  <!-- Live Score Ticker Strip (gaya ESPN) -->
+  <div class="ticker-bar">
+    <div class="ticker-label">
+      <span class="live-dot-sm"></span> SKOR
+    </div>
+    <div id="scoreTicker" class="score-ticker">
+      <div class="ticker-empty">Menunggu sinkronisasi 8 liga...</div>
+    </div>
+  </div>
+
+  <!-- Main Header -->
+  <header class="top-header">
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <div class="brand-logo">NEX<span>SPORT</span></div>
+        <span class="brand-tag">Pyodide Analytics</span>
+        <div class="header-local-clock" aria-label="Waktu dashboard">
+          <strong id="headerClock">--:--:--</strong>
+          <span id="headerDate">Memuat tanggal...</span>
+        </div>
+      </div>
+
+      <button id="btnMobileMenu" class="mobile-menu-btn" type="button" aria-label="Buka menu dashboard" aria-expanded="false" aria-controls="mainDashboardNav"><span></span><span></span><span></span></button>
+      <nav id="mainDashboardNav" class="main-nav" aria-label="Navigasi Utama">
+        <button class="nav-btn active" data-view="matches">Skor &amp; Live</button>
+        <button class="nav-btn" data-view="analysis">Analisis &amp; Tracking</button>
+        <button class="nav-btn" data-view="standings">Klasemen</button>
+        <button class="nav-btn" data-view="clubs">Klub &amp; Skuad</button>
+        <button class="nav-btn" data-view="predict">Prediksi</button>
+      </nav>
+
+      <div class="header-actions">
+        <div class="search-control header-search-control">
+          <input id="globalSearch" type="search" class="search-input" placeholder="Cari klub, laga, kota..." aria-label="Cari klub, laga, atau kota" />
+          <button id="btnGlobalSearch" class="btn btn-red search-submit" type="button">Cari</button>
+        </div>
+        <div class="sync-pill" title="Status Sinkronisasi">
+          <span id="syncDot" class="sync-dot"></span>
+          <span id="syncText">Siap</span>
+        </div>
+        <button id="btnSync" class="btn btn-red" type="button">Sync</button>
+        <button id="btnExport" class="btn btn-ghost" type="button" title="Ekspor State JSON">JSON</button>
+        <button id="btnTheme" class="btn btn-ghost" type="button" title="Ganti Tema Gelap / Terang">Tema</button>
+      </div>
+    </div>
+
+    <!-- Sub-Nav Liga dengan Logo Dinamis -->
+    <div class="league-bar">
+      <div id="leagueStrip" class="league-strip"></div>
+    </div>
+  </header>
+
+  <!-- Ad slot: leaderboard below header -->
+  <div class="ad-wrap ad-top" data-ad-placement="top">
+    <div class="ad-label">ADVERTISEMENT</div>
+    <ins class="adsbygoogle" data-ad-placement="top" style="display:block" data-ad-format="auto" data-full-width-responsive="true"></ins>
+    <span class="ad-placeholder">Ruang Iklan</span>
+  </div>
+
+  <!-- Main Content -->
+  <main class="container">
+    <!-- View 1: Skor & Live -->
+    <section id="view-matches" class="view active">
+      <div class="section-head">
+        <div>
+          <h1>Papan Skor &amp; Jadwal</h1>
+          <p class="muted">Kompetisi klub dari berbagai kawasan dunia • Klik pertandingan untuk membuka Tracking Taktik, Timeline VAR, Statistik &amp; SVM</p>
+        </div>
+        <div class="filter-group">
+          <div id="statusChips" class="chip-row">
+            <button class="chip active" data-status="ALL">Semua</button>
+            <button class="chip" data-status="in">Live</button>
+            <button class="chip" data-status="post">Selesai</button>
+            <button class="chip" data-status="pre">Jadwal</button>
+          </div>
+          <span id="matchCountBadge" class="count-badge">0 laga</span>
+        </div>
+      </div>
+      <div id="matchesContainer" class="matches-container">
+        <div class="empty-state">Belum ada pertandingan dimuat. Tekan tombol <strong>Sync</strong> untuk mengambil data terbaru.</div>
+      </div>
+      <section id="liveCommunity" class="community-panel" aria-label="Diskusi live pertandingan"></section>
+    </section>
+
+    <!-- Ad slot: in-content between scoreboard and analysis -->
+    <div class="ad-wrap ad-inline" data-ad-placement="content">
+      <div class="ad-label">ADVERTISEMENT</div>
+      <ins class="adsbygoogle" data-ad-placement="content" style="display:block" data-ad-format="auto" data-full-width-responsive="true"></ins>
+      <span class="ad-placeholder">Ruang Iklan</span>
+    </div>
+
+    <!-- View 2: Analisis & Tracking -->
+    <section id="view-analysis" class="view">
+      <div id="analysisHeader" class="analysis-header">
+        <div class="empty-state">Pilih salah satu pertandingan dari Papan Skor atau Score Ticker untuk membuka analisis mendalam.</div>
+      </div>
+      <div id="analysisSubTabs" class="sub-tabs hidden">
+        <button class="sub-tab active" data-sub="tracking">Tracking Taktik</button>
+        <button class="sub-tab" data-sub="timeline">Timeline &amp; VAR</button>
+        <button class="sub-tab" data-sub="stats">Statistik</button>
+        <button class="sub-tab" data-sub="lineup">Lineup</button>
+        <button class="sub-tab" data-sub="svm">Momentum &amp; SVM</button>
+      </div>
+      <div id="analysisBody" class="analysis-body"></div>
+      <section id="analysisCommunity" class="community-panel" aria-label="Diskusi pertandingan"></section>
+    </section>
+
+    <!-- View 3: Klasemen -->
+    <section id="view-standings" class="view">
+      <div class="section-head">
+        <div>
+          <h1>Klasemen Kompetisi</h1>
+          <p class="muted">Data klasemen ESPN. Pilih kompetisi melalui baris liga di bagian atas Dashboard.</p>
+        </div>
+      </div>
+      <div class="standings-toolbar">
+        <div class="standings-refresh">
+          <span id="standingsUpdated" class="muted">Belum disinkronkan</span>
+          <button id="btnRefreshStandings" class="btn btn-red" type="button">↻ Perbarui Klasemen</button>
+        </div>
+      </div>
+      <div id="standingsContainer" class="card">
+        <div class="empty-state">Pilih liga untuk menampilkan klasemen.</div>
+      </div>
+    </section>
+
+    <!-- View 4: Klub & Skuad -->
+    <section id="view-clubs" class="view">
+      <div class="section-head">
+        <div>
+          <h1>Profil Klub &amp; Skuad Pemain</h1>
+          <p class="muted">Pelatih, presiden klub, stadion, kota asal, sponsor, serta daftar pemain (#nopung, negara &amp; 14 posisi taktis)</p>
+        </div>
+        <div class="filter-group">
+          <select id="clubsLeagueFilter" class="select-input">
+            <option value="ALL">Semua Liga</option>
+          </select>
+          <button id="btnLoadClubCoaches" class="btn btn-outline" type="button">Sinkronkan Metadata Semua Klub</button>
+          <button id="btnLoadLeagueSquads" class="btn btn-red" type="button">Muat Semua Skuad Liga Ini</button>
+        </div>
+      </div>
+      <div id="clubsSummary" class="clubs-summary muted"></div>
+      <div id="clubsGrid" class="clubs-grid">
+        <div class="empty-state">Data klub akan terisi otomatis setelah sinkronisasi.</div>
+      </div>
+    </section>
+
+    <!-- View 5: Prediksi Linear Regression -->
+    <section id="view-predict" class="view">
+      <div class="section-head">
+        <div>
+          <h1>Simulator Prediksi Linear Regression (OLS)</h1>
+          <p class="muted">Estimasi gol dilatih dengan Linear Regression dari riwayat pertandingan dan statistik tim. Probabilitas hasil diturunkan dari distribusi skor.</p>
+        </div>
+      </div>
+      <div class="card predict-controls">
+        <div class="predict-field">
+          <label for="predLeague">Liga Referensi</label>
+          <select id="predLeague" class="select-input">
+            <option value="ALL">Semua Liga</option>
+          </select>
+        </div>
+        <div class="predict-field">
+          <label for="predHome">Tuan Rumah (Home)</label>
+          <select id="predHome" class="select-input"></select>
+        </div>
+        <div class="predict-field">
+          <label for="predAway">Tim Tamu (Away)</label>
+          <select id="predAway" class="select-input"></select>
+        </div>
+        <div class="predict-action">
+          <button id="btnPredict" class="btn btn-red btn-full" type="button">Hitung Prediksi Linear Regression</button>
+        </div>
+        <div class="predict-action" style="margin-top:8px">
+          <button id="btnLoadHistory" class="btn btn-secondary btn-full" type="button">Muat Data Historis ESPN (12 Bulan)</button>
+        </div>
+        <p id="historyStatus" class="muted" role="status" aria-live="polite">Data historis ESPN akan dimuat saat tombol di atas ditekan.</p>
+      </div>
+      <div id="predictResult" class="predict-result"></div>
+    </section>
+  </main>
+
+  <!-- Ad slot: footer banner -->
+  <div class="ad-wrap ad-bottom" data-ad-placement="bottom">
+    <div class="ad-label">ADVERTISEMENT</div>
+    <ins class="adsbygoogle" data-ad-placement="bottom" style="display:block" data-ad-format="auto" data-full-width-responsive="true"></ins>
+    <span class="ad-placeholder">Ruang Iklan</span>
+  </div>
+
+  <!-- Modal Profil Klub & Skuad Lengkap -->
+  <div id="clubModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="clubModalTitle">
+    <div id="clubModalBackdrop" class="modal-backdrop"></div>
+    <div class="modal-panel">
+      <button id="clubModalClose" class="modal-close" type="button" aria-label="Tutup">&times;</button>
+      <div id="clubModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="ads-config.js"></script>
+  <script src="app.js"></script>
+  <script src="ads.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+NEXSPORT ESPN 4.2.6 — ACCESS FIX
+
+PENTING: jangan buka index.html dengan mengetuk file secara langsung (file://).
+Website membutuhkan server lokal agar engine Python/Pyodide dapat dimuat.
+
+WINDOWS
+1. Ekstrak seluruh ZIP ke satu folder (jangan jalankan dari dalam ZIP).
+2. Instal Python 3 jika belum ada: https://www.python.org/downloads/
+   Saat instalasi Windows, centang "Add Python to PATH".
+3. Pastikan komputer tersambung internet untuk unduhan Pyodide pertama.
+4. Klik dua kali JALANKAN_NEXSPORT.bat.
+5. Tunggu unduhan Pyodide selesai. Browser akan terbuka di http://127.0.0.1:8000/.
+6. Biarkan jendela server tetap terbuka selama website dipakai.
+
+AKSES DARI HP DI WIFI YANG SAMA
+- Jalankan server di komputer seperti langkah Windows.
+- Lihat alamat LAN yang dicetak di jendela server, contoh http://192.168.1.5:8000/.
+- Buka alamat itu dari browser HP. Komputer dan HP harus pada Wi-Fi yang sama.
+- Jika gagal, izinkan Python pada Windows Firewall untuk jaringan Private.
+
+ANDROID LANGSUNG (TERMUX)
+1. Instal Termux dari sumber resminya.
+2. Ekstrak/copy folder proyek ke penyimpanan yang dapat diakses Termux.
+3. Jalankan: pkg update && pkg install python
+4. Masuk ke folder proyek, lalu jalankan: bash JALANKAN_NEXSPORT_TERMUX.sh
+5. Buka http://127.0.0.1:8000/ di browser Android.
+
+CATATAN
+- Pyodide diunduh satu kali ke folder ./pyodide/; setelah lengkap, server lokal dapat
+  memakai salinan itu tanpa mengunduh ulang.
+- Data pertandingan tetap membutuhkan koneksi internet ke sumber ESPN.
+- Server ini dapat diakses di jaringan lokal yang sama, bukan otomatis menjadi website
+  publik di internet. Untuk akses publik permanen, proyek harus di-deploy ke hosting.
+- Jangan tutup jendela terminal/server ketika website sedang digunakan.
