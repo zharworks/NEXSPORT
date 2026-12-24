@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "source": "ESPN scoreboard API",
+  "period_days": 365,
+  "generated_at": null,
+  "matches": [],
+  "note": "Dataset akan diisi otomatis dari ESPN pada pembukaan pertama aplikasi dan disimpan di IndexedDB browser. Tidak ada hasil pertandingan buatan yang disisipkan."
+}
